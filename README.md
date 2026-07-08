@@ -7,6 +7,8 @@ about how you could be doing something better.
 
 No accounts, no tracking, no permissions beyond running on `youtube.com`.
 
+[(𓁹 𓁹)](https://github.com/user-attachments/assets/a6229d50-55d5-480a-9199-420df1a27056)
+
 ## What it does
 
 - Detects any `/shorts/` URL, including YouTube's in-app (single-page)

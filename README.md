@@ -1,7 +1,7 @@
 # Discipline
 
 A tiny browser extension that blocks YouTube Shorts. The moment you land on
-`https://www.youtube.com/shorts/...`, it pauses the video, mutes it, and covers
+`https://www.youtube.com/shorts/...`, it pauses the video and covers
 the page with a pair of judgmental mouse-tracking eyes and a rotating message
 about how you could be doing something better.
 
@@ -14,7 +14,8 @@ No accounts, no tracking, no permissions beyond running on `youtube.com`.
 - Detects any `/shorts/` URL, including YouTube's in-app (single-page)
   navigation, so it catches you whether you type the URL, click a Short, or
   swipe into the Shorts feed.
-- Pauses and mutes the video and keeps it paused while the overlay is up.
+- Pauses the video and instantly re-pauses any autoplay attempt while the
+  overlay is up (event-driven, no polling).
 - Shows animated eyes that follow your cursor and blink, plus a random
   judgmental message that rotates every few seconds.
 - A single "Get me out of here" button sends you back to your Subscriptions

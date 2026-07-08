@@ -4,8 +4,14 @@
  * judgmental overlay (mouse-tracking eyes + a rotating funny message).
  *
  * YouTube is a single-page app, so a plain page-load check is not enough.
- * We watch history navigation, YouTube's own navigate event, and poll as a
- * fallback so we catch every trip into /shorts/.
+ * We watch YouTube's own navigate event plus history API calls so we catch
+ * every trip into /shorts/ — no polling.
+ *
+ * Performance notes:
+ * - mousemove only records the pointer position; all geometry and DOM writes
+ *   happen at most once per display frame inside requestAnimationFrame.
+ * - The SVG's bounding rect is measured once (and on resize), never per event.
+ * - Autoplay is stopped by a capture-phase "play" listener instead of a timer.
  */
 (function () {
   "use strict";
@@ -30,11 +36,20 @@
     "Scrolling is easy. That is exactly why it is not worth it."
   ];
 
+  // SVG viewBox dimensions and pupil travel limit, in viewBox units.
+  var VB_W = 320, VB_H = 150, MAX_TRAVEL = 16;
+  // Fraction of the remaining distance the pupil covers each frame.
+  var EASE = 0.35;
+
   var overlayEl = null;
-  var pauseTimer = null;
   var msgTimer = null;
   var mouseHandler = null;
-  var lastPath = null;
+  var playHandler = null;
+  var resizeHandler = null;
+  var rafId = null;
+  var svgRect = null;
+  var irisState = []; // per eye: { el, cx, cy, x, y }
+  var pointerX = 0, pointerY = 0, hasPointer = false;
 
   function isShorts() {
     return SHORTS_RE.test(location.pathname);
@@ -45,7 +60,6 @@
     for (var i = 0; i < vids.length; i++) {
       try {
         vids[i].pause();
-        vids[i].muted = true;
       } catch (e) {}
     }
   }
@@ -58,7 +72,7 @@
     // Two eyes. The .ytsb-iris groups are moved by JS to track the cursor;
     // the blink is a pure CSS animation on each .ytsb-eye.
     return (
-      '<svg class="ytsb-eyes" viewBox="0 0 320 150" aria-hidden="true">' +
+      '<svg class="ytsb-eyes" viewBox="0 0 ' + VB_W + " " + VB_H + '" aria-hidden="true">' +
       eyeGroup(80) +
       eyeGroup(240) +
       "</svg>"
@@ -102,40 +116,66 @@
     return wrap;
   }
 
-  function attachEyeTracking() {
-    var irises = overlayEl.querySelectorAll(".ytsb-iris");
-    var svg = overlayEl.querySelector(".ytsb-eyes");
-    var MAX = 16; // max pupil travel in viewBox units
+  // One animation-frame step: ease each pupil toward the cursor direction.
+  // Runs only while the pupils are still catching up, then stops itself.
+  function eyeStep() {
+    rafId = null;
+    if (!overlayEl || !svgRect || !svgRect.width || !hasPointer) return;
+    var busy = false;
+    for (var i = 0; i < irisState.length; i++) {
+      var s = irisState[i];
+      // eye centre in client coordinates (from the cached rect)
+      var ex = svgRect.left + (s.cx / VB_W) * svgRect.width;
+      var ey = svgRect.top + (s.cy / VB_H) * svgRect.height;
+      var dx = pointerX - ex;
+      var dy = pointerY - ey;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var tx = (dx / len) * MAX_TRAVEL;
+      var ty = (dy / len) * MAX_TRAVEL;
+      s.x += (tx - s.x) * EASE;
+      s.y += (ty - s.y) * EASE;
+      if (Math.abs(tx - s.x) > 0.1 || Math.abs(ty - s.y) > 0.1) busy = true;
+      s.el.setAttribute("transform", "translate(" + s.x.toFixed(2) + "," + s.y.toFixed(2) + ")");
+    }
+    if (busy) rafId = requestAnimationFrame(eyeStep);
+  }
 
+  function attachEyeTracking() {
+    var svg = overlayEl.querySelector(".ytsb-eyes");
+    var irises = overlayEl.querySelectorAll(".ytsb-iris");
+
+    irisState = [];
+    for (var i = 0; i < irises.length; i++) {
+      irisState.push({
+        el: irises[i],
+        cx: parseFloat(irises[i].getAttribute("data-cx")),
+        cy: parseFloat(irises[i].getAttribute("data-cy")),
+        x: 0,
+        y: 0
+      });
+    }
+
+    var measure = function () {
+      svgRect = svg.getBoundingClientRect();
+    };
+    measure();
+    // Re-measure once after the entrance animation settles, and on resize.
+    setTimeout(measure, 600);
+    resizeHandler = measure;
+    window.addEventListener("resize", resizeHandler);
+
+    // The hot path: store two numbers, schedule one frame. Nothing else.
     mouseHandler = function (ev) {
-      if (!svg) return;
-      var rect = svg.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      var vbW = 320, vbH = 150;
-      for (var i = 0; i < irises.length; i++) {
-        var iris = irises[i];
-        var cx = parseFloat(iris.getAttribute("data-cx"));
-        var cy = parseFloat(iris.getAttribute("data-cy"));
-        // eye centre in client coordinates
-        var ex = rect.left + (cx / vbW) * rect.width;
-        var ey = rect.top + (cy / vbH) * rect.height;
-        var dx = ev.clientX - ex;
-        var dy = ev.clientY - ey;
-        var len = Math.sqrt(dx * dx + dy * dy);
-        var ox = 0, oy = 0;
-        if (len > 0.001) {
-          ox = (dx / len) * MAX;
-          oy = (dy / len) * MAX;
-        }
-        iris.setAttribute("transform", "translate(" + ox.toFixed(1) + "," + oy.toFixed(1) + ")");
-      }
+      pointerX = ev.clientX;
+      pointerY = ev.clientY;
+      hasPointer = true;
+      if (rafId === null) rafId = requestAnimationFrame(eyeStep);
     };
     window.addEventListener("mousemove", mouseHandler, true);
   }
 
   function showOverlay() {
     if (overlayEl) return;
-    pauseAllVideos();
 
     overlayEl = buildOverlay();
     (document.body || document.documentElement).appendChild(overlayEl);
@@ -143,8 +183,19 @@
 
     attachEyeTracking();
 
-    // YouTube keeps trying to autoplay; keep it paused and muted while blocked.
-    pauseTimer = setInterval(pauseAllVideos, 400);
+    // Stop whatever is playing now, then instantly re-pause any autoplay
+    // attempt. Event-driven: costs nothing while nothing tries to play.
+    pauseAllVideos();
+    playHandler = function (ev) {
+      var t = ev.target;
+      if (t && t.tagName === "VIDEO") {
+        try {
+          t.pause();
+        } catch (e) {}
+      }
+    };
+    document.addEventListener("play", playHandler, true);
+
     // Rotate the message so it stays interesting if you linger.
     msgTimer = setInterval(function () {
       var m = overlayEl && overlayEl.querySelector(".ytsb-msg");
@@ -154,13 +205,19 @@
 
   function removeOverlay() {
     if (!overlayEl) return;
-    if (mouseHandler) {
-      window.removeEventListener("mousemove", mouseHandler, true);
-      mouseHandler = null;
+    window.removeEventListener("mousemove", mouseHandler, true);
+    window.removeEventListener("resize", resizeHandler);
+    document.removeEventListener("play", playHandler, true);
+    mouseHandler = resizeHandler = playHandler = null;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
     }
-    clearInterval(pauseTimer);
     clearInterval(msgTimer);
-    pauseTimer = msgTimer = null;
+    msgTimer = null;
+    irisState = [];
+    svgRect = null;
+    hasPointer = false;
     overlayEl.remove();
     overlayEl = null;
     document.documentElement.classList.remove("ytsb-locked");
@@ -189,17 +246,9 @@
         return r;
       };
     });
-    // 4) Belt-and-suspenders fallback: poll for path changes.
-    setInterval(function () {
-      if (location.pathname !== lastPath) {
-        lastPath = location.pathname;
-        sync();
-      }
-    }, 500);
   }
 
   function init() {
-    lastPath = location.pathname;
     watchNavigation();
     sync();
     // In case the very first paint hasn't happened yet.

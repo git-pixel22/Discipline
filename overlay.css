@@ -1,4 +1,4 @@
-/* Shorts, Be Gone - overlay styles. Everything is scoped under #ytsb-overlay
+/* Discipline - overlay styles. Everything is scoped under #ytsb-overlay
    so it cannot leak into YouTube's own layout. */
 
 html.ytsb-locked,
@@ -15,9 +15,9 @@ html.ytsb-locked body {
   justify-content: center;
   padding: 24px;
   box-sizing: border-box;
-  background: radial-gradient(circle at 50% 40%, rgba(20, 20, 28, 0.92), rgba(6, 6, 10, 0.98));
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  /* Opaque on purpose: a translucent background + backdrop blur forces the
+     browser to keep viewport-sized GPU buffers and re-blur every frame. */
+  background: radial-gradient(circle at 50% 40%, #14141c, #06060a);
   font-family: "YouTube Sans", "Roboto", system-ui, -apple-system, Segoe UI, Arial, sans-serif;
   animation: ytsb-fade 0.35s ease both;
   cursor: default;
@@ -73,10 +73,6 @@ html.ytsb-locked body {
   0%, 90%, 100% { transform: scaleY(1); }
   93%           { transform: scaleY(0.08); }
   96%           { transform: scaleY(1); }
-}
-
-#ytsb-overlay .ytsb-iris {
-  transition: transform 0.08s linear;
 }
 
 #ytsb-overlay .ytsb-title {

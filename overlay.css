@@ -1,0 +1,129 @@
+/* Shorts, Be Gone - overlay styles. Everything is scoped under #ytsb-overlay
+   so it cannot leak into YouTube's own layout. */
+
+html.ytsb-locked,
+html.ytsb-locked body {
+  overflow: hidden !important;
+}
+
+#ytsb-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647; /* above everything YouTube renders */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 50% 40%, rgba(20, 20, 28, 0.92), rgba(6, 6, 10, 0.98));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: "YouTube Sans", "Roboto", system-ui, -apple-system, Segoe UI, Arial, sans-serif;
+  animation: ytsb-fade 0.35s ease both;
+  cursor: default;
+}
+
+@keyframes ytsb-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+#ytsb-overlay .ytsb-card {
+  width: min(560px, 92vw);
+  text-align: center;
+  color: #f4f4f8;
+  animation: ytsb-pop 0.45s cubic-bezier(0.18, 0.9, 0.28, 1.2) both;
+}
+
+@keyframes ytsb-pop {
+  from { transform: translateY(18px) scale(0.94); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+#ytsb-overlay .ytsb-eyes {
+  width: min(320px, 78vw);
+  height: auto;
+  display: block;
+  margin: 0 auto 18px;
+  overflow: visible;
+  animation: ytsb-float 5.5s ease-in-out infinite;
+}
+
+@keyframes ytsb-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+
+#ytsb-overlay .ytsb-white {
+  fill: #f6f6fb;
+}
+
+#ytsb-overlay .ytsb-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ytsb-blink 5.4s infinite;
+}
+
+/* stagger the second eye's blink very slightly for a natural feel */
+#ytsb-overlay .ytsb-eye:nth-of-type(2) {
+  animation-delay: 0.12s;
+}
+
+@keyframes ytsb-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  93%           { transform: scaleY(0.08); }
+  96%           { transform: scaleY(1); }
+}
+
+#ytsb-overlay .ytsb-iris {
+  transition: transform 0.08s linear;
+}
+
+#ytsb-overlay .ytsb-title {
+  font-size: clamp(28px, 6vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 4px 0 10px;
+}
+
+#ytsb-overlay .ytsb-msg {
+  font-size: clamp(16px, 3.4vw, 21px);
+  line-height: 1.45;
+  color: #c9c9d6;
+  min-height: 2.9em;
+  margin: 0 auto 26px;
+  max-width: 30em;
+  transition: opacity 0.3s ease;
+}
+
+#ytsb-overlay .ytsb-btn {
+  appearance: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 17px;
+  color: #0c0c10;
+  background: linear-gradient(180deg, #ffffff, #e7e7ef);
+  padding: 14px 30px;
+  border-radius: 999px;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+#ytsb-overlay .ytsb-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+#ytsb-overlay .ytsb-btn:active {
+  transform: translateY(0);
+}
+
+#ytsb-overlay .ytsb-sub {
+  margin-top: 18px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6f6f80;
+}
